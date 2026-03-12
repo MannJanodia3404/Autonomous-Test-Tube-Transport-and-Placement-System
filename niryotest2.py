@@ -3,7 +3,7 @@ import requests # New library for HTTP requests
 from turtlebot4_navigation.turtlebot4_navigator import TurtleBot4Directions, TurtleBot4Navigator
 
 # The IP of the computer running the Niryo Flask server
-NIRYO_SERVER_URL = "http://192.168.8.149:5000/trigger_pick" 
+NIRYO_SERVER_URL = "http://192.168.8.216:5001/trigger_pick" 
 
 def main():
     rclpy.init()
