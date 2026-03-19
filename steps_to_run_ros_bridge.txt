@@ -1,0 +1,7 @@
+steps to run ros bridge 
+
+1-- source ~/niryo_ws/install/setup.bash
+
+
+2-- ros2 launch niryo_ned_ros2_driver driver.launch.py
+
