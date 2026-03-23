@@ -3,7 +3,7 @@ import requests # New library for HTTP requests
 from turtlebot4_navigation.turtlebot4_navigator import TurtleBot4Directions, TurtleBot4Navigator
 
 # The IP of the computer running the Niryo Flask server
-NIRYO_SERVER_URL = "http://192.168.8.216:5001/trigger_pick" 
+NIRYO_SERVER_URL = "http://192.168.8.154:5001/trigger_pick" 
 
 def main():
     rclpy.init()
@@ -15,7 +15,7 @@ def main():
     navigator.waitUntilNav2Active()
 
     # Target pose
-    x, y = -1.9272972345352173, -1.3991024494171143
+    x, y = 5.865637302398682, 3.4105920791625977
     goal_pose = navigator.getPoseStamped([x, y], TurtleBot4Directions.NORTH)
 
     user_input = input(f"Go to pose ({x}, {y})? Press 'y' to continue: ")
