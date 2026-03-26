@@ -1,81 +1,81 @@
 import cv2
+import pyrealsense2 as rs
 import numpy as np
+import os
 
-CHECKERBOARD = (7, 7)
-SQUARE_SIZE = 1.0
+# 1. Setup Folder
+folder = "calibration_images"
+if not os.path.exists(folder):
+    os.makedirs(folder)
+    print(f"Created folder: {folder}")
 
-objp = np.zeros((CHECKERBOARD[0] * CHECKERBOARD[1], 3), np.float32)
-objp[:, :2] = np.mgrid[0:CHECKERBOARD[0], 0:CHECKERBOARD[1]].T.reshape(-1, 2)
-objp *= SQUARE_SIZE
+# 2. Configure RealSense Pipeline
+pipeline = rs.pipeline()
+config = rs.config()
+# Standard resolution for calibration
+config.enable_stream(rs.stream.color, 640, 480, rs.format.bgr8, 30)
 
-objpoints = []
-imgpoints = []
+try:
+    pipeline.start(config)
+except Exception as e:
+    print(f"Error: Could not start RealSense camera. {e}")
+    exit()
 
-cap = cv2.VideoCapture(0, cv2.CAP_V4L2)
+print("\n--- Calibration Capture Tool ---")
+print("Position your checkerboard and use the following keys:")
+print(" [S] - Save current frame")
+print(" [Q] - Quit and close")
 
-if not cap.isOpened():
-    print("ERROR: Could not open camera")
-    exit(1)
-
-print("Press c to capture, q to calibrate.")
-print("Debug: key codes will be printed below.")
-
-while True:
-    ret, frame = cap.read()
-    if not ret:
-        print("ERROR: Failed to read frame")
-        break
-
-    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-    found, corners = cv2.findChessboardCorners(gray, CHECKERBOARD, None)
-
-    if found:
-        cv2.drawChessboardCorners(frame, CHECKERBOARD, corners, found)
-        cv2.putText(frame, "DETECTED", (20, 40),
-                    cv2.FONT_HERSHEY_SIMPLEX, 1, (0,255,0), 2)
-    else:
-        cv2.putText(frame, "NOT DETECTED", (20, 40),
-                    cv2.FONT_HERSHEY_SIMPLEX, 1, (0,0,255), 2)
-
-    cv2.putText(frame, f"Captures: {len(objpoints)}", (20, 80),
-                cv2.FONT_HERSHEY_SIMPLEX, 1, (255,255,0), 2)
-
-    cv2.imshow("Calibration", frame)
-
-   
-    cv2.setWindowProperty("Calibration", cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_NORMAL)
-
-    key = cv2.waitKeyEx(1)
-    if key != -1:
-        print("Key pressed:", key)
-
-    
-    if key in [ord('c'), ord('C')]:
-        if found:
-            print(f"Captured frame #{len(objpoints)+1}")
-            objpoints.append(objp)
-            imgpoints.append(corners)
-        else:
-            print("Ignored: checkerboard not detected")
-
-    elif key in [ord('q'), ord('Q')]:
-        if len(objpoints) < 5:
-            print(f"Need at least 5 captures. You have {len(objpoints)}.")
+count = 0
+try:
+    while True:
+        # Wait for frames
+        frames = pipeline.wait_for_frames()
+        color_frame = frames.get_color_frame()
+        if not color_frame:
             continue
-        print("Starting calibration...")
-        break
 
-cap.release()
-cv2.destroyAllWindows()
+        # Convert to numpy array
+        original_img = np.asanyarray(color_frame.get_data())
+        
+        # Create a copy to draw the UI elements on (so we save the 'clean' image)
+        display_img = original_img.copy()
 
+        # --- UI OVERLAY ---
+        # Add instructions and counter to the display window
+        cv2.putText(display_img, f"Images Saved: {count}", (20, 40), 
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
+        cv2.putText(display_img, "Press 'S' to Save | 'Q' to Quit", (20, 460), 
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1)
 
-ret, cameraMatrix, distCoeffs, rvecs, tvecs = cv2.calibrateCamera(
-    objpoints, imgpoints, gray.shape[::-1], None, None
-)
+        # Show the window
+        cv2.imshow("RealSense Calibration UI", display_img)
+        
+        # Handle Keypresses
+        key = cv2.waitKey(1) & 0xFF
+        
+        # SAVE logic
+        if key == ord('s') or key == ord('S'):
+            file_path = os.path.join(folder, f"calib_img_{count:02d}.jpg")
+            # Save the ORIGINAL image (without the text overlay)
+            cv2.imwrite(file_path, original_img)
+            
+            # Visual feedback: Flash the screen green briefly
+            flash = np.zeros_like(display_img)
+            flash[:] = (0, 255, 0)
+            cv2.addWeighted(display_img, 0.7, flash, 0.3, 0, display_img)
+            cv2.imshow("RealSense Calibration UI", display_img)
+            cv2.waitKey(100) 
+            
+            count += 1
+            print(f"Saved image {count}: {file_path}")
+            
+        # QUIT logic
+        elif key == ord('q') or key == ord('Q'):
+            break
 
-np.savez("elp_calibration.npz",
-         cameraMatrix=cameraMatrix,
-         distCoeffs=distCoeffs)
-
-print("\nCalibration complete!")
-print("Saved as elp_calibration.npz")
+finally:
+    # Cleanup
+    pipeline.stop()
+    cv2.destroyAllWindows()
+    print(f"\nCapture complete. {count} images are ready in '/{folder}'.")
