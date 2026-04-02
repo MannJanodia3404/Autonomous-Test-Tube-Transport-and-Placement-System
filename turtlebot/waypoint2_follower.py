@@ -12,6 +12,9 @@ import requests
 WAIT_TIME = 5
 RFID_SERVER = "http://192.168.8.186:8080/rfid_check"
 
+# 🔥 ADD THIS (PC running Niryo server)
+NIRYO_TRIGGER = "http://192.168.8.186:8080/start_niryo"
+
 # -------------------------------
 # Helper Node for cmd_vel
 # -------------------------------
@@ -39,21 +42,20 @@ def wait_for_rfid():
         time.sleep(0.5)
 
 # -------------------------------
-# Move robot backward (FIXED PROPERLY)
+# Move robot backward
 # -------------------------------
 def move_back(vel_pub, duration=2.5):
     print("Moving back to avoid re-docking...")
 
     twist = Twist()
     twist.linear.x = -0.1
-    twist.angular.z = 0.3   # slight turn helps a LOT
+    twist.angular.z = 0.3
 
     start_time = time.time()
     while time.time() - start_time < duration and rclpy.ok():
         vel_pub.publish(twist)
         time.sleep(0.1)
 
-    # Stop
     twist.linear.x = 0.0
     twist.angular.z = 0.0
     vel_pub.publish(twist)
@@ -120,8 +122,15 @@ def main():
 
         navigator.info("Docked")
 
+        # 🔥 TRIGGER NIRYO (ONLY ADDITION)
+        try:
+            requests.get(NIRYO_TRIGGER, timeout=2)
+            print("✅ Triggered Niryo task")
+        except:
+            print("❌ Failed to trigger Niryo")
+
         # -------------------------
-        # Wait RFID
+        # Wait RFID (your original logic stays)
         # -------------------------
         wait_for_rfid()
 
@@ -137,7 +146,7 @@ def main():
         navigator.info("Undocked")
 
         # -------------------------
-        # 🔥 MOVE AWAY (REAL FIX)
+        # Move away
         # -------------------------
         move_back(vel_node)
 
@@ -154,7 +163,6 @@ def main():
         go_to(navigator, wp2, "Waypoint 2")
 
         time.sleep(WAIT_TIME)
-
 
 # -------------------------------
 if __name__ == '__main__':
