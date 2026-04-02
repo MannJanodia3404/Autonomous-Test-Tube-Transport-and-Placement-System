@@ -1,8 +1,10 @@
 import rclpy
+from rclpy.node import Node
 from turtlebot4_navigation.turtlebot4_navigator import (
     TurtleBot4Directions,
     TurtleBot4Navigator
 )
+from geometry_msgs.msg import Twist
 import time
 import requests
 
@@ -11,11 +13,22 @@ WAIT_TIME = 5
 RFID_SERVER = "http://192.168.8.186:8080/rfid_check"
 
 # -------------------------------
+# Helper Node for cmd_vel
+# -------------------------------
+class VelocityPublisher(Node):
+    def __init__(self):
+        super().__init__('velocity_publisher')
+        self.publisher = self.create_publisher(Twist, '/cmd_vel', 10)
+
+    def publish(self, twist):
+        self.publisher.publish(twist)
+
+# -------------------------------
 # Wait for RFID
 # -------------------------------
 def wait_for_rfid():
     print("Waiting for RFID scan...")
-    while True:
+    while rclpy.ok():
         try:
             response = requests.get(RFID_SERVER, timeout=1)
             if response.status_code == 200 and response.text.strip() != "":
@@ -26,22 +39,24 @@ def wait_for_rfid():
         time.sleep(0.5)
 
 # -------------------------------
-# Move robot backward (CRITICAL FIX)
+# Move robot backward (FIXED PROPERLY)
 # -------------------------------
-def move_back(navigator, duration=2.5):
-    navigator.info("Moving back to avoid re-docking...")
+def move_back(vel_pub, duration=2.5):
+    print("Moving back to avoid re-docking...")
 
-    twist = navigator.createTwist()
-    twist.linear.x = -0.1   # move backward slowly
+    twist = Twist()
+    twist.linear.x = -0.1
+    twist.angular.z = 0.3   # slight turn helps a LOT
 
     start_time = time.time()
-    while time.time() - start_time < duration:
-        navigator.publishVelocity(twist)
+    while time.time() - start_time < duration and rclpy.ok():
+        vel_pub.publish(twist)
         time.sleep(0.1)
 
-    # Stop robot
+    # Stop
     twist.linear.x = 0.0
-    navigator.publishVelocity(twist)
+    twist.angular.z = 0.0
+    vel_pub.publish(twist)
 
 # -------------------------------
 # Navigation helper
@@ -53,14 +68,21 @@ def go_to(navigator, pose, name=""):
     while not navigator.isTaskComplete():
         rclpy.spin_once(navigator, timeout_sec=0.1)
 
-    navigator.info(f"Reached {name}")
+    result = navigator.getResult()
+
+    if result:
+        navigator.info(f"Reached {name}")
+    else:
+        navigator.warn(f"Failed to reach {name}")
 
 # -------------------------------
 # Main
 # -------------------------------
 def main():
     rclpy.init()
+
     navigator = TurtleBot4Navigator()
+    vel_node = VelocityPublisher()
 
     navigator.waitUntilNav2Active()
     input("Localize robot in RViz, then press Enter...")
@@ -76,14 +98,14 @@ def main():
         TurtleBot4Directions.NORTH
     )
 
-    # Start → go to WP2
+    # Start → WP2
     go_to(navigator, wp2, "Waypoint 2 (Start)")
     time.sleep(WAIT_TIME)
 
     while rclpy.ok():
 
         # -------------------------
-        # Go to WP1
+        # Go to Dock
         # -------------------------
         go_to(navigator, wp1, "Waypoint 1 (Dock)")
 
@@ -114,20 +136,25 @@ def main():
 
         navigator.info("Undocked")
 
-        # 🔥 CRITICAL STEP (THIS FIXES YOUR ISSUE)
-        move_back(navigator)
+        # -------------------------
+        # 🔥 MOVE AWAY (REAL FIX)
+        # -------------------------
+        move_back(vel_node)
 
-        # Reset navigation
+        # -------------------------
+        # Reset Nav2
+        # -------------------------
         navigator.cancelTask()
         navigator.clearAllCostmaps()
         time.sleep(1)
 
         # -------------------------
-        # NOW go to WP2 (will work correctly)
+        # Go to WP2
         # -------------------------
         go_to(navigator, wp2, "Waypoint 2")
 
         time.sleep(WAIT_TIME)
+
 
 # -------------------------------
 if __name__ == '__main__':
