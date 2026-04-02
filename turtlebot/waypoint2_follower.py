@@ -27,6 +27,18 @@ def wait_for_rfid():
         time.sleep(0.5)
 
 # -------------------------------
+# Go to Pose Helper (cleaner)
+# -------------------------------
+def go_to(navigator, pose, name=""):
+    navigator.info(f"Going to {name}...")
+    navigator.goToPose(pose)
+
+    while not navigator.isTaskComplete():
+        rclpy.spin_once(navigator, timeout_sec=0.1)
+
+    navigator.info(f"Reached {name}")
+
+# -------------------------------
 # Main Function
 # -------------------------------
 def main():
@@ -37,7 +49,6 @@ def main():
     navigator.waitUntilNav2Active()
     navigator.info("Nav2 Active")
 
-    # Manual localization (only first time)
     input("Localize robot in RViz, then press Enter...")
 
     # Waypoints
@@ -59,11 +70,7 @@ def main():
         # -------------------------
         # 1. Go to Waypoint 2
         # -------------------------
-        navigator.info("Going to Waypoint 2...")
-        navigator.goToPose(wp2)
-
-        while not navigator.isTaskComplete():
-            rclpy.spin_once(navigator, timeout_sec=0.1)
+        go_to(navigator, wp2, "Waypoint 2")
 
         navigator.info(f"Waiting {WAIT_TIME} seconds at Waypoint 2")
         time.sleep(WAIT_TIME)
@@ -71,20 +78,17 @@ def main():
         # -------------------------
         # 2. Go to Waypoint 1 (Dock)
         # -------------------------
-        navigator.info("Going to Waypoint 1 (Dock)...")
-        navigator.goToPose(wp1)
-
-        while not navigator.isTaskComplete():
-            rclpy.spin_once(navigator, timeout_sec=0.1)
+        go_to(navigator, wp1, "Waypoint 1 (Dock)")
 
         # -------------------------
-        # 3. Dock
+        # 3. Dock (FASTER)
         # -------------------------
         navigator.info("Docking...")
         navigator.dock()
 
+        # Faster spin loop (reduces idle delay)
         while not navigator.isTaskComplete():
-            rclpy.spin_once(navigator, timeout_sec=0.1)
+            rclpy.spin_once(navigator, timeout_sec=0.05)
 
         navigator.info("Docked successfully")
 
@@ -100,14 +104,30 @@ def main():
         navigator.undock()
 
         while not navigator.isTaskComplete():
-            rclpy.spin_once(navigator, timeout_sec=0.1)
+            rclpy.spin_once(navigator, timeout_sec=0.05)
 
         navigator.info("Undocked successfully")
 
         # -------------------------
-        # 6. Small delay for localization stability
+        # 6. IMPORTANT FIXES
         # -------------------------
+
+        # Small delay for TF + localization stability
         time.sleep(2)
+
+        # Clear costmaps (VERY IMPORTANT FIX)
+        navigator.clearAllCostmaps()
+
+        # Force Nav2 to reset goal state
+        navigator.cancelTask()
+
+        # -------------------------
+        # 7. IMMEDIATELY go to WP2
+        # -------------------------
+        go_to(navigator, wp2, "Waypoint 2 (after undock)")
+
+        navigator.info(f"Waiting {WAIT_TIME} seconds at Waypoint 2")
+        time.sleep(WAIT_TIME)
 
         cycle += 1
 
