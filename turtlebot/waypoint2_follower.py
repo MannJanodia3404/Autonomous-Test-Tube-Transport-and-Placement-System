@@ -4,13 +4,12 @@ from turtlebot4_navigation.turtlebot4_navigator import (
     TurtleBot4Navigator
 )
 import time
-import math
 import requests
 
 # --- CONFIG ---
 WAIT_TIME = 5
 LOOP_FOREVER = True
-RFID_SERVER = "http://192.168.8.186:8080/rfid_check"  # your MacBook IP
+RFID_SERVER = "http://192.168.8.186:8080/rfid_check"
 
 # -------------------------------
 # Wait for RFID Scan
@@ -38,12 +37,12 @@ def main():
     navigator.waitUntilNav2Active()
     navigator.info("Nav2 Active")
 
-    # Manual localization
+    # Manual localization (only first time)
     input("Localize robot in RViz, then press Enter...")
 
     # Waypoints
     wp1 = navigator.getPoseStamped(
-        [  0.9714735150337219, 4.936224937438965],
+        [0.9714735150337219, 4.936224937438965],
         TurtleBot4Directions.NORTH
     )
 
@@ -58,7 +57,7 @@ def main():
         navigator.info(f"=== Cycle {cycle} ===")
 
         # -------------------------
-        # Go to Waypoint 2
+        # 1. Go to Waypoint 2
         # -------------------------
         navigator.info("Going to Waypoint 2...")
         navigator.goToPose(wp2)
@@ -70,18 +69,45 @@ def main():
         time.sleep(WAIT_TIME)
 
         # -------------------------
-        # Go to Waypoint 1
+        # 2. Go to Waypoint 1 (Dock)
         # -------------------------
-        navigator.info("Going to Waypoint 1...")
+        navigator.info("Going to Waypoint 1 (Dock)...")
         navigator.goToPose(wp1)
 
         while not navigator.isTaskComplete():
             rclpy.spin_once(navigator, timeout_sec=0.1)
 
         # -------------------------
-        # Wait for RFID
+        # 3. Dock
+        # -------------------------
+        navigator.info("Docking...")
+        navigator.dock()
+
+        while not navigator.isTaskComplete():
+            rclpy.spin_once(navigator, timeout_sec=0.1)
+
+        navigator.info("Docked successfully")
+
+        # -------------------------
+        # 4. Wait for RFID
         # -------------------------
         wait_for_rfid()
+
+        # -------------------------
+        # 5. Undock
+        # -------------------------
+        navigator.info("Undocking...")
+        navigator.undock()
+
+        while not navigator.isTaskComplete():
+            rclpy.spin_once(navigator, timeout_sec=0.1)
+
+        navigator.info("Undocked successfully")
+
+        # -------------------------
+        # 6. Small delay for localization stability
+        # -------------------------
+        time.sleep(2)
 
         cycle += 1
 
@@ -94,4 +120,3 @@ def main():
 
 if __name__ == '__main__':
     main()
-
