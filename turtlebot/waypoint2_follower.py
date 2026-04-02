@@ -8,11 +8,10 @@ import requests
 
 # --- CONFIG ---
 WAIT_TIME = 5
-LOOP_FOREVER = True
 RFID_SERVER = "http://192.168.8.186:8080/rfid_check"
 
 # -------------------------------
-# Wait for RFID Scan
+# Wait for RFID
 # -------------------------------
 def wait_for_rfid():
     print("Waiting for RFID scan...")
@@ -22,12 +21,12 @@ def wait_for_rfid():
             if response.status_code == 200 and response.text.strip() != "":
                 print(f"RFID detected: {response.text}")
                 return
-        except requests.RequestException:
+        except:
             pass
         time.sleep(0.5)
 
 # -------------------------------
-# Go to Pose Helper (cleaner)
+# Navigation Helper
 # -------------------------------
 def go_to(navigator, pose, name=""):
     navigator.info(f"Going to {name}...")
@@ -39,7 +38,7 @@ def go_to(navigator, pose, name=""):
     navigator.info(f"Reached {name}")
 
 # -------------------------------
-# Main Function
+# Main
 # -------------------------------
 def main():
     rclpy.init()
@@ -47,7 +46,6 @@ def main():
 
     navigator.info("Waiting for Nav2...")
     navigator.waitUntilNav2Active()
-    navigator.info("Nav2 Active")
 
     input("Localize robot in RViz, then press Enter...")
 
@@ -62,81 +60,51 @@ def main():
         TurtleBot4Directions.NORTH
     )
 
-    cycle = 1
+    # -------------------------
+    # INITIAL MOVE TO WP2 ONLY ONCE
+    # -------------------------
+    go_to(navigator, wp2, "Waypoint 2 (Start)")
+    time.sleep(WAIT_TIME)
 
+    # -------------------------
+    # MAIN LOOP
+    # -------------------------
     while rclpy.ok():
-        navigator.info(f"=== Cycle {cycle} ===")
 
-        # -------------------------
-        # 1. Go to Waypoint 2
-        # -------------------------
-        go_to(navigator, wp2, "Waypoint 2")
-
-        navigator.info(f"Waiting {WAIT_TIME} seconds at Waypoint 2")
-        time.sleep(WAIT_TIME)
-
-        # -------------------------
-        # 2. Go to Waypoint 1 (Dock)
-        # -------------------------
+        # 1️⃣ Go to WP1
         go_to(navigator, wp1, "Waypoint 1 (Dock)")
 
-        # -------------------------
-        # 3. Dock (FASTER)
-        # -------------------------
+        # 2️⃣ Dock
         navigator.info("Docking...")
         navigator.dock()
-
-        # Faster spin loop (reduces idle delay)
         while not navigator.isTaskComplete():
             rclpy.spin_once(navigator, timeout_sec=0.05)
 
-        navigator.info("Docked successfully")
+        navigator.info("Docked")
 
-        # -------------------------
-        # 4. Wait for RFID
-        # -------------------------
+        # 3️⃣ Wait RFID
         wait_for_rfid()
 
-        # -------------------------
-        # 5. Undock
-        # -------------------------
+        # 4️⃣ Undock
         navigator.info("Undocking...")
         navigator.undock()
-
         while not navigator.isTaskComplete():
             rclpy.spin_once(navigator, timeout_sec=0.05)
 
-        navigator.info("Undocked successfully")
+        navigator.info("Undocked")
 
-        # -------------------------
-        # 6. IMPORTANT FIXES
-        # -------------------------
-
-        # Small delay for TF + localization stability
+        # 🔴 CRITICAL FIX
         time.sleep(2)
-
-        # Clear costmaps (VERY IMPORTANT FIX)
+        navigator.cancelTask()
         navigator.clearAllCostmaps()
 
-        # Force Nav2 to reset goal state
-        navigator.cancelTask()
+        # 5️⃣ DIRECTLY go to WP2 (NO chance to go WP1 again)
+        go_to(navigator, wp2, "Waypoint 2")
 
-        # -------------------------
-        # 7. IMMEDIATELY go to WP2
-        # -------------------------
-        go_to(navigator, wp2, "Waypoint 2 (after undock)")
-
-        navigator.info(f"Waiting {WAIT_TIME} seconds at Waypoint 2")
         time.sleep(WAIT_TIME)
 
-        cycle += 1
+    navigator.shutdown()
 
-        if not LOOP_FOREVER:
-            break
-
-    navigator.info("Navigation Finished")
-    rclpy.shutdown()
-
-
+# -------------------------------
 if __name__ == '__main__':
     main()
