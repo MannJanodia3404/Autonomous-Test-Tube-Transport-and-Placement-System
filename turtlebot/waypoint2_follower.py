@@ -26,7 +26,25 @@ def wait_for_rfid():
         time.sleep(0.5)
 
 # -------------------------------
-# Navigation Helper
+# Move robot backward (CRITICAL FIX)
+# -------------------------------
+def move_back(navigator, duration=2.5):
+    navigator.info("Moving back to avoid re-docking...")
+
+    twist = navigator.createTwist()
+    twist.linear.x = -0.1   # move backward slowly
+
+    start_time = time.time()
+    while time.time() - start_time < duration:
+        navigator.publishVelocity(twist)
+        time.sleep(0.1)
+
+    # Stop robot
+    twist.linear.x = 0.0
+    navigator.publishVelocity(twist)
+
+# -------------------------------
+# Navigation helper
 # -------------------------------
 def go_to(navigator, pose, name=""):
     navigator.info(f"Going to {name}...")
@@ -44,9 +62,7 @@ def main():
     rclpy.init()
     navigator = TurtleBot4Navigator()
 
-    navigator.info("Waiting for Nav2...")
     navigator.waitUntilNav2Active()
-
     input("Localize robot in RViz, then press Enter...")
 
     # Waypoints
@@ -60,50 +76,58 @@ def main():
         TurtleBot4Directions.NORTH
     )
 
-    # -------------------------
-    # INITIAL MOVE TO WP2 ONLY ONCE
-    # -------------------------
+    # Start → go to WP2
     go_to(navigator, wp2, "Waypoint 2 (Start)")
     time.sleep(WAIT_TIME)
 
-    # -------------------------
-    # MAIN LOOP
-    # -------------------------
     while rclpy.ok():
 
-        # 1️⃣ Go to WP1
+        # -------------------------
+        # Go to WP1
+        # -------------------------
         go_to(navigator, wp1, "Waypoint 1 (Dock)")
 
-        # 2️⃣ Dock
+        # -------------------------
+        # Dock
+        # -------------------------
         navigator.info("Docking...")
         navigator.dock()
+
         while not navigator.isTaskComplete():
             rclpy.spin_once(navigator, timeout_sec=0.05)
 
         navigator.info("Docked")
 
-        # 3️⃣ Wait RFID
+        # -------------------------
+        # Wait RFID
+        # -------------------------
         wait_for_rfid()
 
-        # 4️⃣ Undock
+        # -------------------------
+        # Undock
+        # -------------------------
         navigator.info("Undocking...")
         navigator.undock()
+
         while not navigator.isTaskComplete():
             rclpy.spin_once(navigator, timeout_sec=0.05)
 
         navigator.info("Undocked")
 
-        # 🔴 CRITICAL FIX
-        time.sleep(2)
+        # 🔥 CRITICAL STEP (THIS FIXES YOUR ISSUE)
+        move_back(navigator)
+
+        # Reset navigation
         navigator.cancelTask()
         navigator.clearAllCostmaps()
+        time.sleep(1)
 
-        # 5️⃣ DIRECTLY go to WP2 (NO chance to go WP1 again)
+        # -------------------------
+        # NOW go to WP2 (will work correctly)
+        # -------------------------
         go_to(navigator, wp2, "Waypoint 2")
 
         time.sleep(WAIT_TIME)
-
-    navigator.shutdown()
 
 # -------------------------------
 if __name__ == '__main__':
