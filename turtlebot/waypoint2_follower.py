@@ -42,7 +42,7 @@ def main():
 
     # Waypoints
     wp1 = navigator.getPoseStamped(
-        [0.9714735150337219, 4.936224937438965],
+        [0.17023678123950958, 5.099601745605469],
         TurtleBot4Directions.NORTH
     )
 
