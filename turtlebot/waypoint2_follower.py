@@ -10,13 +10,8 @@ import requests
 
 # --- CONFIG ---
 WAIT_TIME = 5
-RFID_SERVER = "http://192.168.8.186:8080/rfid_check"
+PC_SERVER = "http://192.168.8.186:8080"
 
-# 🔥 ADD THIS (PC running Niryo server)
-NIRYO_TRIGGER = "http://192.168.8.186:8080/start_niryo"
-
-# -------------------------------
-# Helper Node for cmd_vel
 # -------------------------------
 class VelocityPublisher(Node):
     def __init__(self):
@@ -27,26 +22,7 @@ class VelocityPublisher(Node):
         self.publisher.publish(twist)
 
 # -------------------------------
-# Wait for RFID
-# -------------------------------
-def wait_for_rfid():
-    print("Waiting for RFID scan...")
-    while rclpy.ok():
-        try:
-            response = requests.get(RFID_SERVER, timeout=1)
-            if response.status_code == 200 and response.text.strip() != "":
-                print(f"RFID detected: {response.text}")
-                return
-        except:
-            pass
-        time.sleep(0.5)
-
-# -------------------------------
-# Move robot backward
-# -------------------------------
 def move_back(vel_pub, duration=2.5):
-    print("Moving back to avoid re-docking...")
-
     twist = Twist()
     twist.linear.x = -0.1
     twist.angular.z = 0.3
@@ -61,8 +37,6 @@ def move_back(vel_pub, duration=2.5):
     vel_pub.publish(twist)
 
 # -------------------------------
-# Navigation helper
-# -------------------------------
 def go_to(navigator, pose, name=""):
     navigator.info(f"Going to {name}...")
     navigator.goToPose(pose)
@@ -70,15 +44,11 @@ def go_to(navigator, pose, name=""):
     while not navigator.isTaskComplete():
         rclpy.spin_once(navigator, timeout_sec=0.1)
 
-    result = navigator.getResult()
-
-    if result:
+    if navigator.getResult():
         navigator.info(f"Reached {name}")
     else:
         navigator.warn(f"Failed to reach {name}")
 
-# -------------------------------
-# Main
 # -------------------------------
 def main():
     rclpy.init()
@@ -89,7 +59,6 @@ def main():
     navigator.waitUntilNav2Active()
     input("Localize robot in RViz, then press Enter...")
 
-    # Waypoints
     wp1 = navigator.getPoseStamped(
         [0.17023678123950958, 5.099601745605469],
         TurtleBot4Directions.NORTH
@@ -100,20 +69,15 @@ def main():
         TurtleBot4Directions.NORTH
     )
 
-    # Start → WP2
     go_to(navigator, wp2, "Waypoint 2 (Start)")
     time.sleep(WAIT_TIME)
 
     while rclpy.ok():
 
-        # -------------------------
-        # Go to Dock
-        # -------------------------
-        go_to(navigator, wp1, "Waypoint 1 (Dock)")
+        # Go to dock
+        go_to(navigator, wp1, "Dock")
 
-        # -------------------------
         # Dock
-        # -------------------------
         navigator.info("Docking...")
         navigator.dock()
 
@@ -122,21 +86,26 @@ def main():
 
         navigator.info("Docked")
 
-        # 🔥 TRIGGER NIRYO (ONLY ADDITION)
+        # 🔥 Trigger Niryo
         try:
-            requests.get(NIRYO_TRIGGER, timeout=2)
-            print("✅ Triggered Niryo task")
+            requests.get(f"{PC_SERVER}/start_niryo", timeout=2)
+            print("Triggered Niryo")
         except:
-            print("❌ Failed to trigger Niryo")
+            print("Failed to trigger Niryo")
 
-        # -------------------------
-        # Wait RFID (your original logic stays)
-        # -------------------------
-        wait_for_rfid()
+        # 🔥 Wait for Niryo DONE
+        print("Waiting for Niryo...")
+        while rclpy.ok():
+            try:
+                res = requests.get(f"{PC_SERVER}/niryo_done", timeout=1)
+                if res.text.strip() == "done":
+                    print("Niryo done → undocking")
+                    break
+            except:
+                pass
+            time.sleep(0.3)
 
-        # -------------------------
-        # Undock
-        # -------------------------
+        # Undock immediately (parallel with Niryo going home)
         navigator.info("Undocking...")
         navigator.undock()
 
@@ -145,23 +114,13 @@ def main():
 
         navigator.info("Undocked")
 
-        # -------------------------
-        # Move away
-        # -------------------------
         move_back(vel_node)
 
-        # -------------------------
-        # Reset Nav2
-        # -------------------------
         navigator.cancelTask()
         navigator.clearAllCostmaps()
         time.sleep(1)
 
-        # -------------------------
-        # Go to WP2
-        # -------------------------
         go_to(navigator, wp2, "Waypoint 2")
-
         time.sleep(WAIT_TIME)
 
 # -------------------------------
