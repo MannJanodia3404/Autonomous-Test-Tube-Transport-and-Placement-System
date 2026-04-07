@@ -32,85 +32,102 @@ def move_fast_and_precise(joints_deg):
 # ---------------- POSITIONS ----------------
 home_joints = [1.79, 1.45, -5.25, 0.27, -84.12, -3.42]
 
-
 pick_approach_joints = [-3.01, -30.32, 25.47, 3.7, -84.64, -3.77]
-
-# Pick position (unchanged)
 pick_joints = [-1.7, -37.7, 16.1, -2.1, -72.69, -0.26]
-
 rfid_joints = [48.01, -9.06, 8.63, -2.46, -84.47, -3.16]
+
+# ---------------- BIN MAPPING ----------------
+bin_approach_map = {
+    "44730a2412d80": [-85.41, 11.51, -8.12, 1.15, -96.95, 1.76],
+    "4ab30a2412d80": [-85.41, 11.51, -8.12, 1.15, -96.95, 1.76],
+
+    "4a730a2412d80": [-125.78, 1.36, -7.86, -0.61, -82.45, -1.31],
+    "4b12fa2412d80": [-125.78, 1.36, -7.86, -0.61, -82.45, -1.31],
+}
+
+# ---------------- RFID SYNC (FIXED) ----------------
+rfid_event = threading.Event()
+scanned_uid = None
+lock = threading.Lock()
 
 # Move to HOME on startup
 print("Moving to HOME...")
 move_fast_and_precise(home_joints)
 
-# ---------------- RFID ----------------
-last_uid = None
-task_done = False
-
+# ---------------- RFID API ----------------
 @app.route('/rfid', methods=['GET'])
 def rfid():
-    global last_uid
+    global scanned_uid
     uid = request.args.get('uid')
+
     if uid:
-        last_uid = uid
-        print(f"Card UID received: {uid}")
+        with lock:
+            scanned_uid = uid.strip().lower()
+        print(f" RFID received: {scanned_uid}")
+        rfid_event.set()  # signal waiting thread
         return "OK", 200
+
     return "No UID", 400
 
 def wait_for_rfid():
-    global last_uid
-    print("Waiting for RFID scan...")
-    while True:
-        if last_uid:
-            print(f"RFID detected: {last_uid}")
-            last_uid = None
-            return
-        time.sleep(0.5)
+    print(" Waiting for RFID scan...")
+    rfid_event.wait()  # BLOCK until scan happens
+
+    with lock:
+        uid = scanned_uid
+
+    rfid_event.clear()
+    print(f"RFID detected: {uid}")
+    return uid
+
+def go_to_bin(uid):
+    if uid in bin_approach_map:
+        print(f" Moving to bin for UID: {uid}")
+        move_fast_and_precise(bin_approach_map[uid])
+    else:
+        print(f" Unknown UID: {uid}")
 
 # ---------------- MAIN TASK ----------------
+task_done = False
+
 def niryo_task():
     global task_done
     task_done = False
 
-    print("Niryo triggered")
+    print(" Niryo triggered")
 
     try:
-        # 1. Go to NEW pick approach
+        # Pick sequence
         move_fast_and_precise(pick_approach_joints)
 
-        # 2. Open gripper
         print("Opening gripper")
         robot.open_gripper()
 
-        # 3. Go to pick
         move_fast_and_precise(pick_joints)
 
-        # 4. Close gripper
         print("Closing gripper")
         robot.close_gripper()
 
-        # 5. Safe lift (back to approach)
         move_fast_and_precise(pick_approach_joints)
-
-        # 6. Home
         move_fast_and_precise(home_joints)
 
-        # 7. RFID
+        # RFID position
         move_fast_and_precise(rfid_joints)
 
-        # 8. Wait RFID
-        wait_for_rfid()
+        # WAIT FOR RFID (FIXED)
+        uid = wait_for_rfid()
 
-        
+        # MOVE TO BIN
+        go_to_bin(uid)
+
+        # Return home async
         threading.Thread(
             target=move_fast_and_precise,
             args=(home_joints,)
         ).start()
 
         task_done = True
-
-        print("Done → returning home")
+        print(" Done → returning home")
 
     except Exception as e:
         print(" Error:", e)
@@ -131,4 +148,4 @@ def niryo_done():
 
 # ---------------- RUN ----------------
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=8080)
+    app.run(host='0.0.0.0', port=5002)
