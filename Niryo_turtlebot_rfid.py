@@ -36,13 +36,13 @@ def safe_move_joints(joints, speed=FAST_SPEED):
     try:
         move_joints(joints, speed)
     except Exception:
-        print("⚠️ Collision detected → clearing and retrying...")
+        print("Collision detected → clearing and retrying...")
         try:
             robot.clear_collision_detected()
             time.sleep(0.5)
             move_joints(joints, speed)
         except Exception as e:
-            print("❌ Move failed again:", e)
+            print("Move failed again:", e)
 
 # ---------------- POSITIONS ----------------
 home_joints = [-4.31, 22.97, -22.61, 1.32, -7.04, 0.88]
@@ -55,7 +55,7 @@ binA_approach_joints = [-83.58, 27.92, -48.83, -6.5, 18.19, 1.5]
 binA_place_approach_joints = [-82.88, 25.49, -66.71, 0.97, 41.48, -0.08]
 binA_place_joints = [-82.88, 20.89, -67.75, -1.49, 43.24, 0.97]
 
-# BIN A HOLE 2 (OFFSETS)
+# BIN A HOLE 2 
 binA_place_approach_offset_joints = [-71.11, 21.32, -60.28, -1.66, 34.45, 4.75]
 binA_place_offset_joints = [-71.11, 14.99, -64.02, -1.84, 41.22, 4.49]
 offset_diff_A = [binA_place_approach_offset_joints[i] - binA_place_approach_joints[i] for i in range(6)]
@@ -83,19 +83,19 @@ def execute_place_sequence(approach, place_approach, place_pos):
     safe_move_joints(approach)
 
 def go_to_bin_a_hole1():
-    print("➡️ Bin A → Hole 1")
+    print(" Bin A → Hole 1")
     execute_place_sequence(binA_approach_joints, binA_place_approach_joints, binA_place_joints)
 
 def go_to_bin_a_hole2():
-    print("➡️ Bin A → Hole 2")
+    print(" Bin A → Hole 2")
     execute_place_sequence(binA_approach_offset_joints, binA_place_approach_offset_joints, binA_place_offset_joints)
 
 def go_to_bin_b_hole1():
-    print("➡️ Bin B → Hole 1")
+    print(" Bin B → Hole 1")
     execute_place_sequence(binB_approach_joints, binB_place_approach_joints, binB_place_joints)
 
 def go_to_bin_b_hole2():
-    print("➡️ Bin B → Hole 2")
+    print(" Bin B → Hole 2")
     execute_place_sequence(binB_approach_offset_joints, binB_place_approach_offset_joints, binB_place_offset_joints)
 
 def go_to_bin(uid):
@@ -109,7 +109,7 @@ def go_to_bin(uid):
     elif uid == "4a730a2412d80":
         go_to_bin_b_hole2()
     else:
-        print(f"❌ Unknown tag: {uid}. Moving to Home.")
+        print(f" Unknown tag: {uid}. Moving to Home.")
         safe_move_joints(home_joints)
 
 # ---------------- MAIN SEQUENCES ----------------
@@ -122,7 +122,7 @@ def pick_sequence():
     safe_move_joints(pick_approach_joints)
 
 def wait_for_rfid():
-    print("🕐 Waiting for RFID scan via /rfid...")
+    print(" Waiting for RFID scan via /rfid...")
     rfid_event.wait()
     with lock:
         uid = scanned_uid
@@ -133,7 +133,7 @@ def niryo_task():
     global task_done
     task_done = False
     try:
-        print("🚀 Starting Sequence")
+        print(" Starting Sequence")
         safe_move_joints(home_joints)
         
         pick_sequence()
@@ -144,15 +144,15 @@ def niryo_task():
         
         # RFID scan is finished: Set flag for niryo_done endpoint
         task_done = True
-        print(f"✅ RFID Scan Finished: {uid}")
+        print(f" RFID Scan Finished: {uid}")
         
         safe_move_joints(home_joints)
         go_to_bin(uid)
         
         safe_move_joints(home_joints)
-        print("🏁 Sequence completed.")
+        print(" Sequence completed.")
     except Exception as e:
-        print(f"❌ Error during task: {e}")
+        print(f" Error during task: {e}")
 
 # ---------------- FLASK API ----------------
 @app.route('/rfid', methods=['GET'])
