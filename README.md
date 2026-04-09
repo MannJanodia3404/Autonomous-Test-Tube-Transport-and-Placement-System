@@ -81,7 +81,7 @@ An autonomous robotic system that combines mobile navigation, robotic manipulati
 - **Type**: 6-axis collaborative robot arm
 - **Purpose**: Precision pick-and-place operations
 - **Control**: PyNiryo library via Ethernet
-- **IP Address**: `192.168.8.150`
+- **IP Address**: `192.168.8.xxx`
 - **Features**: Collision detection, gripper control, Cartesian movements
 
 ### TurtleBot4
