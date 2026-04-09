@@ -9,7 +9,7 @@ import time
 import requests
 
 # --- CONFIG ---
-WAIT_TIME = 2
+WAIT_TIME = 5
 PC_SERVER = "http://192.168.8.188:5002"
 
 # -------------------------------
