@@ -9,8 +9,8 @@ import time
 import requests
 
 # --- CONFIG ---
-WAIT_TIME = 5
-PC_SERVER = "http://192.168.8.188:5002"
+WAIT_TIME = 2
+PC_SERVER = "http://192.168.8.190:5002"
 
 # -------------------------------
 class VelocityPublisher(Node):
@@ -123,7 +123,7 @@ def main():
 
         navigator.info("Undocked")
 
-       
+        #  CRITICAL FIX BLOCK ----------------
 
         # Stop any leftover tasks
         navigator.cancelTask()
