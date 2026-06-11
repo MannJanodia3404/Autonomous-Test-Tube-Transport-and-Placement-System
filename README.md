@@ -19,9 +19,6 @@ A fully autonomous robotic system that combines mobile navigation, robotic manip
 - [API Endpoints](#api-endpoints)
 - [Limitations](#limitations)
 - [Future Enhancements](#future-enhancements)
-- [Contributing](#contributing)
-- [License](#license)
-
 ---
 
 ## Overview
@@ -592,16 +589,6 @@ Contributions are welcome! Please follow these steps:
 - Update documentation for any API changes
 
 ---
-
-
-##  Contributors
-
-- **[Mann Janodia]** - *Project Lead & Niryo Integration & TurtleBot Navigation*
-- **[Amanulla Mathilakathu Shameer]** - * ROS2 & RFID System & ESP32 Development*
-
----
-
-
 
 ### Tested Configurations
 - - Ubuntu 24.04 + ROS2 Jazzy
