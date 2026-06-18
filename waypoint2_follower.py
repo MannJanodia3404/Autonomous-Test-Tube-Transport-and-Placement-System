@@ -1,0 +1,96 @@
+import rclpy
+from turtlebot4_navigation.turtlebot4_navigator import (
+    TurtleBot4Directions,
+    TurtleBot4Navigator
+)
+import time
+import math
+import requests
+
+# --- CONFIG ---
+WAIT_TIME = 5
+LOOP_FOREVER = True
+RFID_SERVER = "http://192.168.8.186:8080/rfid_check"  # your MacBook IP
+
+# -------------------------------
+# Wait for RFID Scan
+# -------------------------------
+def wait_for_rfid():
+    print("Waiting for RFID scan...")
+    while True:
+        try:
+            response = requests.get(RFID_SERVER, timeout=1)
+            if response.status_code == 200 and response.text.strip() != "":
+                print(f"RFID detected: {response.text}")
+                return
+        except requests.RequestException:
+            pass
+        time.sleep(0.5)
+
+# -------------------------------
+# Main Function
+# -------------------------------
+def main():
+    rclpy.init()
+    navigator = TurtleBot4Navigator()
+
+    navigator.info("Waiting for Nav2...")
+    navigator.waitUntilNav2Active()
+    navigator.info("Nav2 Active")
+
+    # Manual localization
+    input("Localize robot in RViz, then press Enter...")
+
+    # Waypoints
+    wp1 = navigator.getPoseStamped(
+        [5.6320366859436035, 0.4895556569099426],
+        TurtleBot4Directions.NORTH
+    )
+
+    wp2 = navigator.getPoseStamped(
+        [0.9184, 2.3401],
+        TurtleBot4Directions.NORTH
+    )
+
+    cycle = 1
+
+    while rclpy.ok():
+        navigator.info(f"=== Cycle {cycle} ===")
+
+        # -------------------------
+        # Go to Waypoint 2
+        # -------------------------
+        navigator.info("Going to Waypoint 2...")
+        navigator.goToPose(wp2)
+
+        while not navigator.isTaskComplete():
+            rclpy.spin_once(navigator, timeout_sec=0.1)
+
+        navigator.info(f"Waiting {WAIT_TIME} seconds at Waypoint 2")
+        time.sleep(WAIT_TIME)
+
+        # -------------------------
+        # Go to Waypoint 1
+        # -------------------------
+        navigator.info("Going to Waypoint 1...")
+        navigator.goToPose(wp1)
+
+        while not navigator.isTaskComplete():
+            rclpy.spin_once(navigator, timeout_sec=0.1)
+
+        # -------------------------
+        # Wait for RFID
+        # -------------------------
+        wait_for_rfid()
+
+        cycle += 1
+
+        if not LOOP_FOREVER:
+            break
+
+    navigator.info("Navigation Finished")
+    rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()
